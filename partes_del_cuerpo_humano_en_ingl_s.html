@@ -1,0 +1,660 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Actividad: Partes del Cuerpo en Inglés</title>
+    <!-- Usamos Tailwind CSS para los estilos base y un diseño responsivo y moderno -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f0fdf4; /* Fondo verde claro muy suave */
+        }
+
+        /* Estilos para el contenedor SVG del cuerpo humano */
+        .body-container {
+            position: relative;
+            width: 100%;
+            max-width: 400px;
+            margin: 0 auto;
+        }
+
+        /* Estilos para las zonas de destino (dropzones) sobre la imagen */
+        .dropzone {
+            position: absolute;
+            width: 32px;
+            height: 32px;
+            background-color: rgba(255, 255, 255, 0.85);
+            border: 3px dashed #3b82f6; /* Borde azul punteado */
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.3s ease;
+            z-index: 10;
+            transform: translate(-50%, -50%); /* Centra la zona exactamente en las coordenadas dadas */
+        }
+
+        /* Efecto hover en las zonas de destino */
+        .dropzone.drag-over {
+            background-color: rgba(59, 130, 246, 0.6); /* Azul semitransparente */
+            border-color: #1d4ed8;
+            transform: translate(-50%, -50%) scale(1.3);
+        }
+        
+        /* Estilos cuando una zona está ocupada correctamente */
+        .dropzone.filled {
+            background-color: #22c55e; /* Verde de éxito */
+            border-color: #16a34a;
+            border-style: solid;
+        }
+
+        /* Estilos para las etiquetas arrastrables */
+        .draggable-item {
+            cursor: grab;
+            user-select: none;
+            transition: transform 0.2s, background-color 0.2s;
+            touch-action: none; /* Prevenir scroll en móviles al arrastrar */
+        }
+
+        .draggable-item:active {
+            cursor: grabbing;
+            transform: scale(1.05);
+        }
+
+        /* Ocultar elementos cuando ya han sido colocados correctamente */
+        .hidden-item {
+            visibility: hidden;
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        /* Pequeña animación de rebote para feedback de error */
+        @keyframes bounce {
+            0%, 20%, 50%, 80%, 100% {transform: translateY(0);}
+            40% {transform: translateY(-10px);}
+            60% {transform: translateY(-5px);}
+        }
+        
+        .bounce-error {
+            animation: bounce 0.5s;
+            background-color: #fee2e2 !important; /* Fondo rojo claro */
+            border-color: #ef4444 !important; /* Borde rojo */
+        }
+        
+        /* Estilos para el modal personalizado */
+        .modal-overlay {
+            background-color: rgba(0, 0, 0, 0.5);
+            backdrop-filter: blur(4px);
+        }
+    </style>
+</head>
+<body class="min-h-screen text-gray-800 flex flex-col pb-10">
+
+    <!-- Header de la Actividad -->
+    <header class="bg-blue-600 text-white p-6 shadow-md rounded-b-3xl mb-8">
+        <div class="max-w-4xl mx-auto text-center">
+            <h1 class="text-3xl font-extrabold mb-2 tracking-tight">Human Body Parts Activity</h1>
+            <p class="text-blue-100 text-lg">Drag the English words to the correct body part.</p>
+        </div>
+    </header>
+
+    <!-- Contenedor Principal Flexbox para layout responsivo -->
+    <main class="flex-grow flex flex-col md:flex-row max-w-6xl mx-auto w-full px-4 gap-8 items-start justify-center">
+        
+        <!-- Sección Izquierda: Etiquetas para arrastrar -->
+        <section class="w-full md:w-1/3 bg-white p-6 rounded-2xl shadow-lg border border-gray-100">
+            <h2 class="text-xl font-bold mb-4 text-center text-blue-800 border-b pb-2">Words to Drag</h2>
+            
+            <div id="labels-container" class="flex flex-wrap gap-3 justify-center">
+                <!-- Las etiquetas se generarán dinámicamente con JavaScript -->
+            </div>
+            
+            <!-- Contador de progreso en la barra lateral -->
+            <div class="mt-8 pt-4 border-t border-gray-100 text-center">
+                <p class="text-gray-500 font-medium text-sm uppercase tracking-wide">Progress</p>
+                <p id="progress-text" class="text-2xl font-bold text-blue-600">0 / 10</p>
+            </div>
+        </section>
+
+        <!-- Sección Central: Imagen del Cuerpo Humano (SVG) -->
+        <section class="w-full md:w-1/2 flex justify-center bg-white p-6 rounded-2xl shadow-lg border border-gray-100 relative min-h-[500px]">
+            <div class="body-container relative" id="body-canvas">
+                <svg viewBox="0 0 400 600" class="w-full h-auto max-h-[600px] drop-shadow-xl" xmlns="http://www.w3.org/2000/svg">
+                    <style>
+                        .skin { fill: #fde047; stroke: #1e293b; stroke-width: 4; stroke-linejoin: round; }
+                        .hair { fill: #d97706; stroke: #1e293b; stroke-width: 4; stroke-linejoin: round; }
+                        .shirt { fill: #3b82f6; stroke: #1e293b; stroke-width: 4; stroke-linejoin: round; }
+                        .pants { fill: #10b981; stroke: #1e293b; stroke-width: 4; stroke-linejoin: round; }
+                        .shoes { fill: #ef4444; stroke: #1e293b; stroke-width: 4; stroke-linejoin: round; }
+                        .detail { fill: none; stroke: #1e293b; stroke-width: 3; stroke-linecap: round; }
+                    </style>
+                    
+                    <!-- Brazo Izquierdo -->
+                    <path class="skin" d="M 130 200 C 100 240 70 280 80 340 C 60 350 60 380 80 390 C 95 395 110 380 110 360 C 110 300 140 250 150 230 Z" />
+                    <!-- Brazo Derecho -->
+                    <path class="skin" d="M 270 200 C 300 240 330 280 320 340 C 340 350 340 380 320 390 C 305 395 290 380 290 360 C 290 300 260 250 250 230 Z" />
+                    
+                    <!-- Piernas (Piel visible) -->
+                    <path class="skin" d="M 160 380 L 150 500 L 190 500 L 200 380 Z" />
+                    <path class="skin" d="M 240 380 L 250 500 L 210 500 L 200 380 Z" />
+                    
+                    <!-- Pantalones Cortos -->
+                    <path class="pants" d="M 140 320 L 260 320 L 270 400 L 210 390 L 200 360 L 190 390 L 130 400 Z" />
+
+                    <!-- Camiseta (Torso) -->
+                    <path class="shirt" d="M 140 180 L 260 180 C 280 200 280 230 270 240 L 250 230 L 260 340 L 140 340 L 150 230 L 130 240 C 120 230 120 200 140 180 Z" />
+                    
+                    <!-- Estrella en el pecho (Chest) -->
+                    <path fill="#fde047" stroke="#1e293b" stroke-width="3" stroke-linejoin="round" d="M 200 215 L 208 235 L 230 235 L 212 250 L 218 270 L 200 258 L 182 270 L 188 250 L 170 235 L 192 235 Z" />
+                    
+                    <!-- Cuello de la camiseta -->
+                    <path class="detail" d="M 170 180 C 180 200 220 200 230 180" />
+
+                    <!-- Cuello (Piel) -->
+                    <rect class="skin" x="180" y="150" width="40" height="40" rx="5" />
+                    
+                    <!-- Cabeza (Head) -->
+                    <circle class="skin" cx="200" cy="110" r="50" />
+                    <!-- Orejas -->
+                    <circle class="skin" cx="145" cy="115" r="12" />
+                    <circle class="skin" cx="255" cy="115" r="12" />
+                    
+                    <!-- Cabello -->
+                    <path d="M 140 100 C 130 50 180 30 200 30 C 230 30 270 50 260 100 C 270 70 240 50 200 50 C 160 50 130 70 140 100 Z" class="hair" />
+                    <path d="M 180 40 C 190 10 210 10 220 40 C 210 25 190 25 180 40 Z" class="hair" />
+
+                    <!-- Ojos (Eye) -->
+                    <ellipse cx="180" cy="100" rx="6" ry="10" fill="#1e293b" />
+                    <circle cx="182" cy="98" r="2" fill="white" />
+                    <ellipse cx="220" cy="100" rx="6" ry="10" fill="#1e293b" />
+                    <circle cx="222" cy="98" r="2" fill="white" />
+                    
+                    <!-- Mejillas rosadas -->
+                    <circle cx="165" cy="115" r="6" fill="#f87171" opacity="0.6" />
+                    <circle cx="235" cy="115" r="6" fill="#f87171" opacity="0.6" />
+
+                    <!-- Boca (Mouth) - Sonrisa amigable -->
+                    <path class="detail" d="M 185 125 C 195 140 205 140 215 125" />
+                    
+                    <!-- Zapatos (Foot) -->
+                    <path class="shoes" d="M 140 490 C 120 490 110 510 120 530 L 190 530 L 190 490 Z" />
+                    <path class="shoes" d="M 260 490 C 280 490 290 510 280 530 L 210 530 L 210 490 Z" />
+                    <path class="detail" d="M 130 510 L 180 510" />
+                    <path class="detail" d="M 270 510 L 220 510" />
+                    
+                    <!-- Detalles de los dedos (Hand) -->
+                    <path class="detail" d="M 75 360 L 65 370" />
+                    <path class="detail" d="M 80 375 L 70 385" />
+                    <path class="detail" d="M 325 360 L 335 370" />
+                    <path class="detail" d="M 320 375 L 330 385" />
+
+                    <!-- Detalles de las rodillas (Knee) -->
+                    <path class="detail" d="M 160 450 C 170 460 180 450 180 450" />
+                    <path class="detail" d="M 220 450 C 230 460 240 450 240 450" />
+                    
+                    <!-- Línea del ombligo (Stomach) -->
+                    <path class="detail" stroke-opacity="0.4" d="M 190 310 C 200 320 210 310 210 310" />
+                </svg>
+
+                <!-- Zonas de Destino centradas de acuerdo a las coordenadas del SVG (viewBox 400x600) -->
+                <div id="drop-head" class="dropzone" data-part="head" style="top: 12%; left: 50%;"></div>
+                <div id="drop-eye" class="dropzone" data-part="eye" style="top: 16%; left: 45%;"></div>
+                <div id="drop-mouth" class="dropzone" data-part="mouth" style="top: 23%; left: 50%;"></div>
+                <div id="drop-chest" class="dropzone" data-part="chest" style="top: 35%; left: 50%;"></div>
+                <div id="drop-stomach" class="dropzone" data-part="stomach" style="top: 51%; left: 50%;"></div>
+                <div id="drop-arm" class="dropzone" data-part="arm" style="top: 43%; left: 28%;"></div>
+                <div id="drop-hand" class="dropzone" data-part="hand" style="top: 62%; left: 19%;"></div>
+                <div id="drop-leg" class="dropzone" data-part="leg" style="top: 70%; left: 42%;"></div>
+                <div id="drop-knee" class="dropzone" data-part="knee" style="top: 75%; left: 58%;"></div>
+                <div id="drop-foot" class="dropzone" data-part="foot" style="top: 86%; left: 38%;"></div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Modal para mensajes (Feedback durante el juego) -->
+    <div id="feedback-modal" class="fixed inset-0 modal-overlay flex items-center justify-center hidden z-50 transition-opacity duration-300 opacity-0">
+        <div class="bg-white rounded-2xl shadow-2xl p-8 max-w-md w-full mx-4 transform scale-95 transition-transform duration-300">
+            <div id="feedback-icon" class="w-16 h-16 mx-auto mb-4 flex items-center justify-center rounded-full text-3xl">
+                <!-- Icono dinámico -->
+            </div>
+            <h3 id="feedback-title" class="text-2xl font-bold text-center mb-2"></h3>
+            <p id="feedback-text" class="text-gray-600 text-center mb-6 text-lg"></p>
+            <button onclick="closeFeedbackModal()" class="w-full py-3 px-4 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2">
+                Continue
+            </button>
+        </div>
+    </div>
+
+    <!-- Modal de Resultados Finales -->
+    <div id="results-modal" class="fixed inset-0 bg-blue-900/90 flex items-center justify-center hidden z-50 transition-opacity duration-500 opacity-0 backdrop-blur-sm">
+        <div class="bg-white rounded-3xl shadow-2xl p-10 max-w-lg w-full mx-4 text-center transform scale-90 transition-transform duration-500">
+            <h2 class="text-4xl font-extrabold text-gray-800 mb-2">Activity Complete!</h2>
+            <p class="text-gray-500 mb-8 uppercase tracking-widest font-semibold">Results</p>
+            
+            <div class="relative w-40 h-40 mx-auto mb-6">
+                <!-- Círculo de porcentaje -->
+                <svg class="w-full h-full transform -rotate-90">
+                    <circle cx="80" cy="80" r="70" fill="none" stroke="#e5e7eb" stroke-width="12"/>
+                    <circle id="score-circle" cx="80" cy="80" r="70" fill="none" stroke="#22c55e" stroke-width="12" stroke-dasharray="439.8" stroke-dashoffset="439.8" class="transition-all duration-1000 ease-out" stroke-linecap="round"/>
+                </svg>
+                <div class="absolute inset-0 flex items-center justify-center flex-col">
+                    <span id="final-score-text" class="text-5xl font-black text-gray-800">0%</span>
+                </div>
+            </div>
+
+            <div class="bg-gray-50 p-4 rounded-xl mb-8 border border-gray-100">
+                <p id="final-feedback" class="text-lg text-gray-700 italic"></p>
+                <div class="flex justify-between mt-4 text-sm text-gray-500 font-medium">
+                    <span>Correct: <span id="stat-correct" class="text-green-600">0</span></span>
+                    <span>Mistakes: <span id="stat-mistakes" class="text-red-500">0</span></span>
+                </div>
+            </div>
+
+            <button onclick="resetGame()" class="group relative inline-flex items-center justify-center px-8 py-4 font-bold text-white bg-gradient-to-r from-blue-600 to-indigo-600 rounded-full overflow-hidden shadow-lg transition-transform hover:scale-105 active:scale-95 focus:outline-none">
+                <span class="absolute inset-0 w-full h-full bg-white/20 group-hover:scale-110 transition-transform origin-center"></span>
+                <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+                Play Again
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // Datos de las partes del cuerpo
+        // partId: identificador interno
+        // word: La palabra en inglés a mostrar
+        // explanation: Texto de refuerzo al acertar
+        // hint: Pista en caso de error
+        const bodyPartsData = [
+            { id: 'head', word: 'Head', explanation: 'Excellent! The head contains the brain.', hint: "It's the top part of the body, where your hair grows." },
+            { id: 'eye', word: 'Eye', explanation: 'Correct! We use our eyes to see the world.', hint: "You use it to look at things. It's on your face." },
+            { id: 'mouth', word: 'Mouth', explanation: 'Great! We use the mouth to speak and eat.', hint: "You use it to talk and to smile." },
+            { id: 'arm', word: 'Arm', explanation: 'Good job! Arms help us reach and hug.', hint: "It connects your shoulder to your hand." },
+            { id: 'hand', word: 'Hand', explanation: 'Perfect! Hands have five fingers to grab things.', hint: "It's at the end of your arm, you use it to write." },
+            { id: 'chest', word: 'Chest', explanation: 'Yes! The chest protects the heart and lungs.', hint: "It's the upper front part of the torso." },
+            { id: 'stomach', word: 'Stomach', explanation: 'Right! Food goes here when we eat.', hint: "It's in the middle of your body, where your belly button is." },
+            { id: 'leg', word: 'Leg', explanation: 'Awesome! Legs help us walk, run, and jump.', hint: "It's the long lower limb you stand on." },
+            { id: 'knee', word: 'Knee', explanation: 'Correct! The knee is the joint in the middle of the leg.', hint: "It bends when you walk. It connects the upper and lower leg." },
+            { id: 'foot', word: 'Foot', explanation: 'Spot on! We wear shoes on our feet.', hint: "It's at the very bottom, connected to your ankle." }
+        ];
+
+        // Variables de estado del juego
+        let currentDraggedItem = null;
+        let correctMatches = 0;
+        let mistakesMade = 0;
+        const totalItems = bodyPartsData.length;
+
+        // Referencias a elementos del DOM
+        const labelsContainer = document.getElementById('labels-container');
+        const dropzones = document.querySelectorAll('.dropzone');
+        const progressText = document.getElementById('progress-text');
+        
+        // Modal de Feedback
+        const feedbackModal = document.getElementById('feedback-modal');
+        const feedbackIcon = document.getElementById('feedback-icon');
+        const feedbackTitle = document.getElementById('feedback-title');
+        const feedbackText = document.getElementById('feedback-text');
+
+        // Modal Final
+        const resultsModal = document.getElementById('results-modal');
+
+        /**
+         * Inicializa o reinicia el juego.
+         * Desordena las palabras, crea los botones arrastrables y resetea contadores.
+         */
+        function initGame() {
+            // Resetear contadores
+            correctMatches = 0;
+            mistakesMade = 0;
+            updateProgress();
+
+            // Limpiar contenedor de etiquetas
+            labelsContainer.innerHTML = '';
+
+            // Limpiar dropzones (quitar clases 'filled' y contenido textual)
+            dropzones.forEach(zone => {
+                zone.classList.remove('filled');
+                zone.textContent = '';
+                // Hacerlas visibles si estaban ocultas en un reinicio
+                zone.style.display = 'flex'; 
+            });
+
+            // Desordenar el array de datos para mostrar las etiquetas aleatoriamente
+            const shuffledParts = [...bodyPartsData].sort(() => Math.random() - 0.5);
+
+            // Crear los elementos arrastrables (etiquetas)
+            shuffledParts.forEach(part => {
+                const label = document.createElement('div');
+                label.classList.add(
+                    'draggable-item', 
+                    'bg-white', 'border-2', 'border-blue-200', 'text-blue-800', 
+                    'font-bold', 'py-2', 'px-4', 'rounded-full', 'shadow-sm',
+                    'hover:bg-blue-50', 'hover:border-blue-400', 'active:bg-blue-100'
+                );
+                label.textContent = part.word;
+                label.dataset.part = part.id;
+                label.draggable = true; // Hacerlo arrastrable usando API HTML5 nativa
+
+                // Eventos de arrastrar y soltar (Desktop)
+                label.addEventListener('dragstart', handleDragStart);
+                label.addEventListener('dragend', handleDragEnd);
+
+                // Soporte táctil básico (Móvil)
+                label.addEventListener('touchstart', handleTouchStart, {passive: false});
+                label.addEventListener('touchmove', handleTouchMove, {passive: false});
+                label.addEventListener('touchend', handleTouchEnd);
+
+                labelsContainer.appendChild(label);
+            });
+
+            // Configurar zonas de destino (Dropzones)
+            dropzones.forEach(zone => {
+                zone.addEventListener('dragover', handleDragOver);
+                zone.addEventListener('dragenter', handleDragEnter);
+                zone.addEventListener('dragleave', handleDragLeave);
+                zone.addEventListener('drop', handleDrop);
+            });
+        }
+
+        // --- EVENTOS DRAG & DROP (DESKTOP) ---
+
+        function handleDragStart(e) {
+            currentDraggedItem = this;
+            setTimeout(() => this.classList.add('opacity-50'), 0); // Efecto visual al arrastrar
+            // Configurar el tipo de dato que se transfiere
+            e.dataTransfer.effectAllowed = 'move';
+            e.dataTransfer.setData('text/plain', this.dataset.part);
+        }
+
+        function handleDragEnd() {
+            this.classList.remove('opacity-50');
+            currentDraggedItem = null;
+            // Limpiar estilos hover de las zonas al soltar en cualquier lado
+            dropzones.forEach(z => z.classList.remove('drag-over'));
+        }
+
+        function handleDragOver(e) {
+            e.preventDefault(); // Necesario para permitir el "drop"
+            e.dataTransfer.dropEffect = 'move';
+            return false;
+        }
+
+        function handleDragEnter(e) {
+            e.preventDefault();
+            // Solo añadir efecto hover si la zona no está llena ya
+            if (!this.classList.contains('filled')) {
+                this.classList.add('drag-over');
+            }
+        }
+
+        function handleDragLeave() {
+            this.classList.remove('drag-over');
+        }
+
+        function handleDrop(e) {
+            e.stopPropagation();
+            this.classList.remove('drag-over');
+            
+            // Si la zona ya tiene respuesta correcta, ignorar
+            if (this.classList.contains('filled')) return false;
+
+            const droppedPartId = e.dataTransfer.getData('text/plain');
+            const targetPartId = this.dataset.part;
+            const elementDragged = document.querySelector(`.draggable-item[data-part="${droppedPartId}"]`);
+
+            evaluateMatch(droppedPartId, targetPartId, this, elementDragged);
+            
+            return false;
+        }
+
+        // --- SOPORTE TÁCTIL (MÓVILES) ---
+        
+        let touchTargetDropzone = null;
+
+        function handleTouchStart(e) {
+            currentDraggedItem = this;
+            this.classList.add('opacity-50', 'absolute', 'z-50'); // Flotar sobre otros elementos
+            
+            // Posicionar bajo el dedo inmediatamente
+            const touch = e.touches[0];
+            updateTouchPosition(this, touch.clientX, touch.clientY);
+            
+            // Prevenir scroll en la página mientras se arrastra la etiqueta
+            e.preventDefault(); 
+        }
+
+        function handleTouchMove(e) {
+            if (!currentDraggedItem) return;
+            e.preventDefault(); // Prevenir scroll
+
+            const touch = e.touches[0];
+            updateTouchPosition(currentDraggedItem, touch.clientX, touch.clientY);
+
+            // Determinar si estamos sobre una zona de destino
+            // Usar elementFromPoint para ver qué hay debajo del dedo
+            // Ocultamos temporalmente el item arrastrado para no interceptar el evento
+            currentDraggedItem.style.display = 'none'; 
+            const elementBelow = document.elementFromPoint(touch.clientX, touch.clientY);
+            currentDraggedItem.style.display = ''; // Volver a mostrar
+            
+            if (!elementBelow) return;
+
+            // Encontrar si el elemento de abajo es o está dentro de una dropzone
+            const dropzoneBelow = elementBelow.closest('.dropzone');
+
+            // Actualizar efectos visuales de hover táctil
+            if (touchTargetDropzone && touchTargetDropzone !== dropzoneBelow) {
+                touchTargetDropzone.classList.remove('drag-over');
+            }
+            if (dropzoneBelow && !dropzoneBelow.classList.contains('filled')) {
+                dropzoneBelow.classList.add('drag-over');
+                touchTargetDropzone = dropzoneBelow;
+            } else {
+                touchTargetDropzone = null;
+            }
+        }
+
+        function handleTouchEnd(e) {
+            if (!currentDraggedItem) return;
+
+            this.classList.remove('opacity-50', 'absolute', 'z-50');
+            // Resetear estilos inline usados para moverlo
+            this.style.left = '';
+            this.style.top = '';
+            this.style.transform = '';
+
+            if (touchTargetDropzone && !touchTargetDropzone.classList.contains('filled')) {
+                // Hay una colisión válida al soltar
+                const droppedPartId = this.dataset.part;
+                const targetPartId = touchTargetDropzone.dataset.part;
+                
+                touchTargetDropzone.classList.remove('drag-over');
+                evaluateMatch(droppedPartId, targetPartId, touchTargetDropzone, this);
+            }
+            
+            touchTargetDropzone = null;
+            currentDraggedItem = null;
+        }
+
+        function updateTouchPosition(element, x, y) {
+            // Centrar el elemento respecto al punto de toque
+            const rect = element.getBoundingClientRect();
+            element.style.left = (x - rect.width / 2) + 'px';
+            element.style.top = (y - rect.height / 2) + 'px';
+        }
+
+        // --- LÓGICA DE EVALUACIÓN Y FLUJO ---
+
+        /**
+         * Evalúa si el ítem soltado corresponde a la zona de destino.
+         */
+        function evaluateMatch(droppedId, targetId, dropzoneElement, labelElement) {
+            const partData = bodyPartsData.find(p => p.id === droppedId);
+
+            if (droppedId === targetId) {
+                // ACELERTO
+                correctMatches++;
+                updateProgress();
+                
+                // Actualizar interfaz: ocultar etiqueta original
+                labelElement.classList.add('hidden-item');
+                
+                // Marcar zona como llena
+                dropzoneElement.classList.add('filled');
+                // Poner pequeña palomita o indicador visual dentro del circulito
+                dropzoneElement.innerHTML = `<svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"></path></svg>`;
+                
+                // Mostrar feedback de éxito
+                showFeedbackModal(
+                    true, 
+                    `Correct: ${partData.word}!`, 
+                    partData.explanation
+                );
+
+            } else {
+                // ERROR
+                mistakesMade++;
+                
+                // Efecto visual de error en el elemento arrastrado
+                labelElement.classList.add('bounce-error');
+                setTimeout(() => labelElement.classList.remove('bounce-error'), 500);
+
+                // Buscar la pista del item *destino* para ayudarle a entender qué era esa parte
+                const targetData = bodyPartsData.find(p => p.id === targetId);
+
+                showFeedbackModal(
+                    false, 
+                    "Oops! Try again.", 
+                    `Hint: Look at the highlighted area. ${targetData.hint}`
+                );
+            }
+        }
+
+        function updateProgress() {
+            progressText.textContent = `${correctMatches} / ${totalItems}`;
+            
+            // Verificar si el juego terminó (no en el modal, sino cuando se cierra el último modal de acierto)
+            // Se hace en closeFeedbackModal
+        }
+
+        function showFeedbackModal(isSuccess, title, message) {
+            // Configurar estilos según éxito o error
+            if (isSuccess) {
+                feedbackIcon.className = "w-16 h-16 mx-auto mb-4 flex items-center justify-center rounded-full text-4xl bg-green-100 text-green-500";
+                feedbackIcon.innerHTML = "✓";
+                feedbackTitle.className = "text-2xl font-bold text-center mb-2 text-green-600";
+            } else {
+                feedbackIcon.className = "w-16 h-16 mx-auto mb-4 flex items-center justify-center rounded-full text-4xl bg-yellow-100 text-yellow-500";
+                feedbackIcon.innerHTML = "!";
+                feedbackTitle.className = "text-2xl font-bold text-center mb-2 text-yellow-600";
+            }
+
+            feedbackTitle.textContent = title;
+            feedbackText.textContent = message;
+
+            // Mostrar modal con transición
+            feedbackModal.classList.remove('hidden');
+            // Pequeño delay para que la transición de opacidad funcione
+            setTimeout(() => {
+                feedbackModal.classList.remove('opacity-0');
+                feedbackModal.querySelector('div').classList.remove('scale-95');
+                feedbackModal.querySelector('div').classList.add('scale-100');
+            }, 10);
+        }
+
+        function closeFeedbackModal() {
+            // Ocultar modal con transición
+            feedbackModal.classList.add('opacity-0');
+            feedbackModal.querySelector('div').classList.remove('scale-100');
+            feedbackModal.querySelector('div').classList.add('scale-95');
+            
+            setTimeout(() => {
+                feedbackModal.classList.add('hidden');
+                
+                // Verificar si se completó el juego DESPUÉS de cerrar el último feedback de acierto
+                if (correctMatches === totalItems) {
+                    showFinalResults();
+                }
+            }, 300); // Coincide con duration-300 en Tailwind
+        }
+
+        function showFinalResults() {
+            // Calcular porcentaje. 
+            // Fórmula básica: 100% si no hay errores. Por cada error restamos algo, mínimo 0%.
+            // O una fórmula más generosa: Aciertos / (Aciertos + Errores)
+            const totalAttempts = correctMatches + mistakesMade;
+            let percentage = Math.round((correctMatches / totalAttempts) * 100);
+            
+            // Asegurar que no sea menor que un umbral si terminaron
+            if(percentage < 20) percentage = 20; 
+
+            document.getElementById('final-score-text').textContent = `${percentage}%`;
+            document.getElementById('stat-correct').textContent = correctMatches;
+            document.getElementById('stat-mistakes').textContent = mistakesMade;
+
+            // Mensaje de retroalimentación general según el porcentaje
+            const finalFeedbackEl = document.getElementById('final-feedback');
+            if (percentage >= 90) {
+                finalFeedbackEl.textContent = "Outstanding work! You have mastered the body parts in English.";
+                finalFeedbackEl.className = "text-lg font-semibold text-green-600 italic";
+            } else if (percentage >= 70) {
+                finalFeedbackEl.textContent = "Great job! You know most of the parts, just a few little mistakes.";
+                finalFeedbackEl.className = "text-lg font-semibold text-blue-600 italic";
+            } else {
+                finalFeedbackEl.textContent = "Good effort! Keep practicing these words, you will get better next time.";
+                finalFeedbackEl.className = "text-lg font-semibold text-yellow-600 italic";
+            }
+
+            // Animar el círculo SVG (Cálculo del stroke-dashoffset)
+            // Circunferencia = 2 * PI * r = 2 * Math.PI * 70 = ~439.8
+            const circle = document.getElementById('score-circle');
+            const circumference = 439.8;
+            const offset = circumference - (percentage / 100) * circumference;
+            
+            // Cambiar color del círculo según el score
+            if (percentage >= 90) circle.setAttribute('stroke', '#22c55e'); // Green
+            else if (percentage >= 70) circle.setAttribute('stroke', '#3b82f6'); // Blue
+            else circle.setAttribute('stroke', '#f59e0b'); // Yellow
+
+            // Mostrar el modal
+            resultsModal.classList.remove('hidden');
+            setTimeout(() => {
+                resultsModal.classList.remove('opacity-0');
+                resultsModal.querySelector('div').classList.remove('scale-90');
+                resultsModal.querySelector('div').classList.add('scale-100');
+                
+                // Iniciar animación del círculo después de mostrar el modal
+                setTimeout(() => {
+                    circle.style.strokeDashoffset = offset;
+                }, 100);
+            }, 10);
+        }
+
+        function resetGame() {
+            // Ocultar modal de resultados
+            resultsModal.classList.add('opacity-0');
+            resultsModal.querySelector('div').classList.remove('scale-100');
+            resultsModal.querySelector('div').classList.add('scale-90');
+            
+            // Resetear el círculo para la próxima vez
+            const circle = document.getElementById('score-circle');
+            circle.style.transition = 'none'; // Quitar transición temporalmente
+            circle.style.strokeDashoffset = 439.8; // Volver al inicio
+            
+            setTimeout(() => {
+                resultsModal.classList.add('hidden');
+                circle.style.transition = 'all 1s ease-out'; // Restaurar transición
+                
+                // Reiniciar toda la lógica
+                initGame();
+            }, 500);
+        }
+
+        // Iniciar el juego cuando el DOM esté completamente cargado
+        document.addEventListener('DOMContentLoaded', initGame);
+
+    </script>
+</body>
+</html>
